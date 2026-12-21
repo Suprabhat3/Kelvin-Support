@@ -2,6 +2,30 @@
 
 Next.js App Router with strict TypeScript, Tailwind CSS, Drizzle ORM and libSQL. The initial page is a placeholder. The sample inbox and implementation guide live outside the application, in `../data/` and `../docs/`.
 
+## Offline decision engine
+
+Run `pnpm evaluate` from this directory after installing the locked dependencies. It reads `../data/client-inbox.json` without a database, provider key or network connection. Open `out/review.csv` locally for the queue and `out/triage.json` for masked evidence, contact history, reasons and delivery blockers.
+
+Both reports stay out of Git. Masking removes some identifiers, but ticket references, visit details, drafts and message excerpts can still identify a case. Share aggregate counts or reviewed synthetic examples. Keep inbox files, local databases, review history, logs and credentials private.
+
+| Result | Sample |
+|---|---|
+| Routine drafts | 8 |
+| Operational actions | 4 |
+| Human escalations | 5 |
+| Team referrals | 4 |
+| Clarification, internal lookup, suppression | 1 each |
+| Future appointment candidates | 7 messages across 6 tickets |
+| Eligible for automatic delivery / sent | 0 / 0 |
+
+Fourteen messages have proposed text. Eight are ready for routine review, five require an operational check and one asks for a complete reference. All drafts need review. The supplied export cannot establish current assignments, sender identity, ownership or thread history. There is no sending integration.
+
+1. [Local analysis](src/core/analyse.ts) scans the masked subject and body for multiple intents and risk signals. [Policy](src/core/decide.ts) assigns the highest-priority route while retaining secondary tasks. See the original three related contacts in m01, m07 and m15.
+2. [Templates](src/core/draft.ts) use only controlled text and structured fields. [Shadow checks](src/core/shadow.ts) assess future scheduled visits separately from draft availability. A two-hour maximum record age is a proposed pilot threshold.
+3. [Replay](src/core/replay.ts) runs the same chronological evaluation for exports and storage. Increment the policy or analysis version when changing behaviour. The template version is part of the analysis version.
+
+Run `pnpm test` with `../docs/fixtures/expected-decisions.csv` present. Only the [fixture tests](tests/decisions.test.ts) read that file. The [challenge tests](tests/policy.test.ts) use fresh references and conflicting requests. Matching the sample does not establish performance on new mail. A next evaluation should use unseen messages, especially mixed intents, negation and less common Hinglish phrasing.
+
 ## Local setup
 
 Run these commands inside the app directory with Node.js 22.18 and pnpm 12.26.
@@ -9,6 +33,7 @@ Run these commands inside the app directory with Node.js 22.18 and pnpm 12.26.
 ```sh
 pnpm install --frozen-lockfile
 pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
@@ -16,9 +41,17 @@ Open [localhost:3000](http://localhost:3000). No credentials are required. Edit 
 
 ## Database
 
-`pnpm db:migrate` creates `data/kelvin.db`, applies pending [migrations](drizzle/) and checks foreign key integrity. The directory is created automatically. The initial migration creates eight empty application tables. The sample importer is still planned.
+`pnpm db:migrate` creates `data/kelvin.db`, applies pending [migrations](drizzle/) and checks foreign key integrity. The directory is created automatically. The initial migration creates eight empty application tables.
 
 Use `await getDb()` from `@/server/db` in Node.js server code. The connection opens on first use. Page requests and builds never apply migrations. Local and hosted databases have independent data.
+
+### Import the sample
+
+`pnpm db:seed` validates the sample before opening the database. A fresh run inserts 24 messages, 13 tickets, 24 decisions and 14 original drafts. A second run adds zero rows. Existing messages and tickets can be enriched by rerunning the seed after upgrading.
+
+- [Ingestion](src/core/ingest.ts) validates timestamps, IDs, dates and slot bounds. It masks phone numbers, Aadhaar numbers and email addresses in subjects and bodies. Only the selected fields enter storage. Pattern matching has limited coverage, so keep real customer mail out of this demo.
+- [Ticket context](src/core/context.ts) resolves exact references from the masked snapshot in memory. It separates orders, malformed references, ambiguous requests and missing tickets. It counts related contacts in receipt order and checks visit windows in Asia/Kolkata. The [tests](tests/ingest.test.ts) exercise this step independently of the database.
+- [Storage](src/server/db/seed.ts) writes all four baseline tables in a single transaction. A SHA-256 fingerprint of the parsed JSON identifies each snapshot. Whitespace outside strings is ignored. Changes to fields or ordering create a separate snapshot. Existing records and review history stay intact.
 
 ### Schema changes
 
@@ -34,9 +67,10 @@ Run migrations once per release from this directory in a trusted environment wit
 
 ```sh
 pnpm db:migrate your-database.turso.io
+pnpm db:seed your-database.turso.io
 ```
 
-The runner refuses a missing or mismatched remote hostname. Vercel requires both Turso variables when a connection opens. Verify preview before production. Hosted access has yet to be tested.
+Both commands refuse a missing or mismatched remote hostname. Run the seed only from a trusted checkout with the invented sample. Vercel requires both Turso variables when a connection opens. Verify preview before production. Hosted access has yet to be tested.
 
 ## Checks
 

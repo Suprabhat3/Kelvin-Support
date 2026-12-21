@@ -31,11 +31,11 @@ export function databaseConfig(env: Environment): DatabaseConfig {
   return { kind: "turso", url, authToken };
 }
 
-export function verifyMigrationTarget(config: DatabaseConfig, expectedHost?: string) {
+export function verifyDatabaseTarget(config: DatabaseConfig, expectedHost?: string) {
   const actualHost = config.kind === "turso" ? new URL(config.url).hostname : undefined;
   if (actualHost !== expectedHost) {
     throw new DatabaseConfigError(
-      "Target mismatch. For Turso, pass the exact database hostname to pnpm db:migrate. For SQLite, omit it.",
+      "Target mismatch. For Turso, pass the exact database hostname as an argument. For SQLite, omit it.",
     );
   }
 }

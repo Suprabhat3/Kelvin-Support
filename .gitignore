@@ -15,7 +15,13 @@
 
 # next.js
 /.next/
+
+# Local inbox data and generated reports, including copies outside these folders
+/data/
 /out/
+client-inbox.json
+review.csv
+triage.json
 
 # production
 /build
@@ -23,22 +29,23 @@
 # misc
 .DS_Store
 *.pem
+*.key
 
 # debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
+*.log
+*.log.*
 
-# env files (can opt-in for committing if needed)
+# Only the placeholder template belongs in Git
 .env*
-!.env.example
+!/.env.example
 
 # local database and SQLite sidecars
 *.db
 *.db-*
 *.sqlite
 *.sqlite-*
+*.sqlite3
+*.sqlite3-*
 
 # vercel
 .vercel

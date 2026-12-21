@@ -1,18 +1,10 @@
-import { loadEnvConfig } from "@next/env";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import {
-  databaseConfig,
-  DatabaseConfigError,
-  verifyMigrationTarget,
-} from "../src/server/db/config";
+import { DatabaseConfigError } from "../src/server/db/config";
 import { connectDatabase, verifyForeignKeys } from "../src/server/db/connection";
+import { commandTarget } from "./target";
 
 async function main() {
-  loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
-  const config = databaseConfig(process.env);
-  const args = process.argv.slice(2);
-  if (args.length > 1) throw new DatabaseConfigError("Usage: pnpm db:migrate [turso-hostname]");
-  verifyMigrationTarget(config, args[0]);
+  const config = commandTarget("db:migrate");
 
   const db = await connectDatabase(config);
   try {

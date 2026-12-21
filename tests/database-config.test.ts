@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databaseConfig, verifyMigrationTarget } from "../src/server/db/config";
+import { databaseConfig, verifyDatabaseTarget } from "../src/server/db/config";
 
 const remote = {
   DATABASE_URL: "libsql://preview.example.test",
@@ -22,12 +22,12 @@ describe("database target selection", () => {
     expect(() => databaseConfig(env)).toThrow(/DATABASE_/);
   });
 
-  it("requires an explicit matching host before a remote migration", () => {
+  it("requires an explicit matching host for migration and seed commands", () => {
     const config = databaseConfig({ ...remote, VERCEL: "1" });
     expect(config.kind).toBe("turso");
-    expect(() => verifyMigrationTarget(config)).toThrow(/mismatch/);
-    expect(() => verifyMigrationTarget(config, "production.example.test")).toThrow(/mismatch/);
-    expect(() => verifyMigrationTarget(databaseConfig({}), "preview.example.test")).toThrow();
-    expect(() => verifyMigrationTarget(config, "preview.example.test")).not.toThrow();
+    expect(() => verifyDatabaseTarget(config)).toThrow(/mismatch/);
+    expect(() => verifyDatabaseTarget(config, "production.example.test")).toThrow(/mismatch/);
+    expect(() => verifyDatabaseTarget(databaseConfig({}), "preview.example.test")).toThrow();
+    expect(() => verifyDatabaseTarget(config, "preview.example.test")).not.toThrow();
   });
 });
