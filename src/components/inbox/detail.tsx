@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import type { Mail } from "@/server/db/inbox";
 import { calendar, clock, label, priorities, relatedMail, routes, teams } from "./queue";
 import { actions, blockers, reasons } from "./explanations";
+import { statuses, type ReviewedMail } from "@/core/review";
+import { ReviewControls } from "./review-controls";
+import type { Save } from "./use-reviews";
 
 function TicketDetails({ mail }: { mail: Mail }) {
   const { ticket, reference } = mail;
@@ -33,7 +36,7 @@ function TicketDetails({ mail }: { mail: Mail }) {
   </section>;
 }
 
-function Decision({ mail }: { mail: Mail }) {
+function Decision({ mail }: { mail: ReviewedMail }) {
   const danger = mail.priority === "P0";
   const Icon = danger ? TriangleAlert : mail.route === "HUMAN" ? ShieldAlert :
     mail.route === "READY" ? CircleCheck : ClipboardList;
@@ -54,8 +57,10 @@ function Decision({ mail }: { mail: Mail }) {
           </div>
         </div>
         <dl className="assignment">
-          <div><dt><UsersRound size={15}/>Team</dt><dd>{teams[mail.owner]}</dd></div>
-          <div><dt><Waypoints size={15}/>Route</dt><dd>{routes[mail.route]}</dd></div>
+          <div><dt><UsersRound size={15}/>Team</dt><dd>
+            {mail.review.decision?.kind === "rerouted" && teams[mail.events[0].previousOwner] + " → "}
+            {teams[mail.owner]}</dd></div>
+          <div><dt><Waypoints size={15}/>Original route</dt><dd>{routes[mail.route]}</dd></div>
         </dl>
         <details>
           <summary><FileSearch size={16}/>Decision evidence<ChevronDown size={16}/></summary>
@@ -69,19 +74,26 @@ function Decision({ mail }: { mail: Mail }) {
   );
 }
 
-export function Detail({ mail, inbox, rows, index, select, back }: {
-  mail: Mail; inbox: Mail[]; rows: Mail[]; index: number;
+export function Detail({ mail, inbox, rows, index, select, back, save }: {
+  mail: ReviewedMail; inbox: Mail[]; rows: Mail[]; index: number; save: Save;
   select: (id: string) => void; back: () => void;
 }) {
   const related = relatedMail(inbox, mail);
-  const later = related.length > 1 && related.at(-1)?.id !== mail.id;
   const draft = mail.mode !== "HUMAN_ONLY" && mail.mode !== "SUPPRESS" && mail.draft;
+  const edited = mail.review.decision?.editedText;
   return (
     <article className="detail" aria-label="Selected message">
       <header className="toolbar">
         <Button id="back-to-list" variant="ghost" size="icon" onClick={back} aria-label="Back to messages"><ArrowLeft size={18}/></Button>
         <span className="crumb"><Inbox size={16}/>Inbox<ChevronRight size={14}/></span><span aria-live="polite">Message {mail.id}</span>
         <div className="ml-auto flex items-center gap-1">
+          <button className="jump-review" onClick={() => {
+            const target = document.getElementById("review-actions");
+            target?.scrollIntoView({ block: "start" });
+            target?.focus({ preventScroll: true });
+          }}>
+            {mail.events.length ? statuses[mail.review.status] : "Review"}<ChevronDown size={14}/>
+          </button>
           <span className="mr-2">{index + 1} of {rows.length}</span>
           <Button variant="outline" size="icon" disabled={!index} aria-label="Previous message" title="Previous message (↑)" onClick={() => select(rows[index - 1].id)}><ChevronUp size={16}/></Button>
           <Button variant="outline" size="icon" disabled={index === rows.length - 1} aria-label="Next message" title="Next message (↓)" onClick={() => select(rows[index + 1].id)}><ChevronDown size={16}/></Button>
@@ -105,15 +117,20 @@ export function Detail({ mail, inbox, rows, index, select, back }: {
                 <time>{clock(m.received)}</time><span>{m.id}</span>
                 <strong>{routes[m.route]}</strong><ChevronRight size={14}/>
               </button>)}
-            {later && <p className="warning">Newer messages on this ticket need review before you use this decision.</p>}
+            {mail.newer && <p className="warning">Newer messages on this ticket need review before you use this decision.</p>}
           </section>}
           <Decision mail={mail}/>
           {draft && <section className="draft">
-            <h3><FileText size={18}/>Suggested reply</h3>
-            <div><p>{draft}</p>
-              <span>{mail.mode === "DRAFT_REQUIRES_ACTION" ? "Operational check required" : "Draft for review"} · Sending disabled</span>
+            <h3><FileText size={18}/>{edited ? "Edited reply" : "Suggested reply"}</h3>
+            <div><p>{edited ?? draft}</p>
+              <span>{mail.mode === "DRAFT_REQUIRES_ACTION" ? "Operational check required" :
+                mail.review.decision ? "Review recorded" : "Draft for review"} · Sending disabled</span>
+              {edited && <details className="mt-3">
+                <summary>Original draft<ChevronDown size={15}/></summary><p>{draft}</p>
+              </details>}
             </div>
           </section>}
+          <ReviewControls mail={mail} save={save}/>
           <details className="blocked">
             <summary>
               <LockKeyhole size={17}/>

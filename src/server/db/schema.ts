@@ -206,6 +206,11 @@ export const auditLogs = sqliteTable("audit_logs", {
   metadata: text("metadata", { mode: "json" }).$type<{
     taskType?: string;
     reasonCode?: string;
+    policyVersion?: string;
+    previousOwner?: (typeof owners)[number];
+    owner?: (typeof owners)[number];
+    evidenceHash?: string;
+    requestHash?: string;
     simulationVersion?: number;
   }>(),
 }, (t) => [

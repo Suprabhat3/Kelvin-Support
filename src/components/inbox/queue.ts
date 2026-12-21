@@ -1,4 +1,5 @@
 import type { Mail } from "../../server/db/inbox";
+import type { ReviewedMail } from "../../core/review";
 
 export const priorities = {
   P0: "Critical", P1: "High", P2: "Medium", P3: "Normal", P4: "Low",
@@ -30,14 +31,14 @@ export function inQueue(mail: Mail, queue: Queue) {
 }
 
 export const initialFilters = {
-  queue: "all" as Queue, team: "", priority: "", route: "", query: "", sort: "priority",
+  queue: "all" as Queue, team: "", priority: "", route: "", review: "", query: "", sort: "priority",
 };
 
-export function filterInbox(inbox: Mail[], filters: typeof initialFilters) {
+export function filterInbox<T extends Mail & Partial<Pick<ReviewedMail, "review">>>(inbox: T[], filters: typeof initialFilters) {
   const { queue, team, priority, route, query, sort } = filters;
   const words = query.trim().toLowerCase().split(/\s+/);
   const rows = inbox.filter((m) => {
-    if (!inQueue(m, queue) || (team && m.owner !== team) ||
+    if (!inQueue(m, queue) || (team && m.owner !== team) || (filters.review && filters.review !== m.review?.status) ||
       (priority && priority !== m.priority) || (route && route !== m.route)) return false;
     const index = [m.id, m.reference, m.subject, m.body, m.ticket?.product, teams[m.owner]]
       .join(" ").toLowerCase();

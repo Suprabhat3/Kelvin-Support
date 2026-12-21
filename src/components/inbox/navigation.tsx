@@ -7,6 +7,7 @@ import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import type { Mail } from "@/server/db/inbox";
 import { inQueue, queues, teams, type Queue } from "./queue";
+import { ResetDemo } from "./review-controls";
 
 const icons = {
   all: Inbox, urgent: Siren, drafts: FilePenLine, actions: ClipboardList,
@@ -18,8 +19,9 @@ const colors = {
   INSTALLATION: "#529195", FINANCE: "#7786a0", NONE: "#939393",
 };
 
-export function Navigation({ inbox, queue, team, choose, close }: {
+export function Navigation({ inbox, queue, team, choose, close, reset }: {
   inbox: Mail[]; queue: Queue; team: string;
+  reset: () => Promise<void>;
   choose: (queue: Queue, team: string) => void; close: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -61,6 +63,7 @@ export function Navigation({ inbox, queue, team, choose, close }: {
           </button>}
       </nav>
       <div className="sidebar-foot">
+        <ResetDemo reset={reset}/>
         <Dialog.Root>
           <Dialog.Trigger className="shortcut"><Keyboard size={17}/>Keyboard shortcuts</Dialog.Trigger>
           <Dialog.Portal>

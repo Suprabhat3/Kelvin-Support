@@ -30,7 +30,7 @@ test("all decisions can be inspected, with drafts withheld for sensitive cases",
   }
   expect(ids.size).toBe(24);
   expect(drafts).toBe(14);
-  await expect(page.getByRole("button", { name: /send|approve/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^send/i })).toHaveCount(0);
 });
 
 test("filter, sort, recover from empty results and navigate linked contacts", async ({ page }) => {

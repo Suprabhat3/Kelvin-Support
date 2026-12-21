@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { loadReviews } from "@/server/db/reviews";
 import { getDb } from "@/server/db";
 import { readInbox } from "@/server/db/inbox";
 import { Workspace } from "@/components/inbox/workspace";
@@ -7,12 +9,15 @@ import { Workspace } from "@/components/inbox/workspace";
 async function Inbox() {
   await connection();
   let rows;
+  let reviews;
   try {
-    rows = await readInbox(await getDb());
+    const db = await getDb();
+    const token = (await cookies()).get("kelvin-review")?.value;
+    [rows, reviews] = await Promise.all([readInbox(db), loadReviews(db, token)]);
   } catch {
     return <Notice error />;
   }
-  return rows.length ? <Workspace inbox={rows} /> : <Notice />;
+  return rows.length ? <Workspace inbox={rows} initial={reviews} /> : <Notice />;
 }
 
 function Notice({ error = false }) {

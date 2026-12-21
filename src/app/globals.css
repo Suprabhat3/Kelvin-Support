@@ -172,6 +172,40 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .blocked p { font-weight: 400; margin-top: 3px; }
 .blocked ul { list-style: disc; padding-left: 30px; }
 
+/* Private review and audit timeline */
+.reviews { margin-top: 25px; scroll-margin-top: 18px; }
+.toolbar .jump-review { display: flex; align-items: center; gap: 4px; color: var(--color-accent); margin-right: 12px; font-weight: 550; }
+.toolbar .jump-review:hover { text-decoration: underline; }
+@media (max-width: 550px), (min-width: 761px) and (max-width: 910px), (min-width: 1041px) and (max-width: 1120px) {
+  .toolbar .jump-review { display: none; }
+}
+.review-status {
+  font-size: 12px; padding: 3px 9px; border-radius: 6px;
+  font-weight: 560; background: var(--color-selected); color: var(--color-accent);
+}
+.review-buttons, .review-task { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.review-buttons:empty { display: none; }
+.review-task {
+  justify-content: space-between; padding: 13px 15px; border: 1px solid var(--color-line);
+  border-radius: 10px; gap: 12px; font-size: 13px;
+}
+.review-task p, .audit small { color: var(--color-muted); font-size: 12px; margin-top: 3px; }
+.hold { color: #8d440e; margin-top: 10px; font-size: 13px; }
+.audit { margin-top: 16px; }
+.audit summary { padding-inline: 0; }
+.audit li { margin: 0 0 14px 6px; padding-left: 12px; border-left: 2px solid #d9d5fe; font-size: 13px; line-height: 1.65; }
+.audit p { margin: 3px 0; }
+.shortcuts.review-modal { width: min(92vw, 480px); max-height: 90dvh; overflow-y: auto; }
+.review-modal label { display: block; flex: 1; margin-top: 16px; font-weight: 550; font-size: 13px; }
+.review-modal select {
+  display: block; font-weight: 430; padding: 8px; margin-top: 6px;
+  width: 100%; background: white; border: 1px solid #d9d9e2; border-radius: 7px;
+}
+.review-preview {
+  background: #f7f7fa; border-radius: 9px; padding: 14px 16px; margin-top: 14px;
+  white-space: pre-wrap; line-height: 1.6;
+}
+
 /* Menus and small screens */
 .overlay { position: fixed; inset: 0; background: #1a192d55; z-index: 10; }
 .drawer { position: fixed; inset: 0 auto 0 0; width: min(85vw, 290px); z-index: 11; }

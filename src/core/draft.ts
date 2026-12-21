@@ -16,10 +16,12 @@ function clock(value: string) {
 
 // Only validated reference, date and time slots enter the customer text.
 // Product names and free-form message content are never interpolated.
-function render(ctx: MessageContext, result: Recommendation) {
-  const { ticket, kind, reference } = ctx.match;
-  const hinglish = result.language === "HINGLISH";
-  switch (result.primaryAction) {
+export function renderTemplate(
+  { ticket, kind, reference }: Pick<MessageContext["match"], "ticket" | "kind" | "reference">,
+  visitWindow: MessageContext["visitWindow"], action: string, language: string,
+) {
+  const hinglish = language === "HINGLISH";
+  switch (action) {
     case "REQUEST_REFERENCE":
       return "Please share your full service request number, starting with SR followed by five digits.";
     case "LOOKUP_REFUND":
@@ -51,7 +53,7 @@ function render(ctx: MessageContext, result: Recommendation) {
       }
       const schedule = "Our " + time + " IST record shows a visit for " + ticket.reference +
         " scheduled for " + date + ", between " + start + " and " + end + " IST.";
-      return schedule + (ctx.visitWindow === "before" ? " The technician’s arrival still needs to be checked." : "");
+      return schedule + (visitWindow === "before" ? " The technician’s arrival still needs to be checked." : "");
     }
     default:
       return null;
@@ -62,7 +64,7 @@ export function buildDraft(ctx: MessageContext, result: Recommendation) {
   if (result.responseMode === "HUMAN_ONLY" || result.responseMode === "SUPPRESS") {
     return { draft: null, validation: "withheld" } as const;
   }
-  const body = render(ctx, result);
+  const body = renderTemplate(ctx.match, ctx.visitWindow, result.primaryAction, result.language);
   if (!body || redact(body).types.length || /\{[^}]*\}/.test(body)) {
     return { draft: null, validation: "failed" } as const;
   }

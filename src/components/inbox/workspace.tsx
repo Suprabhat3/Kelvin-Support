@@ -5,6 +5,8 @@ import { ArrowDownWideNarrow, Check, Inbox, Menu, PanelLeft, Search, SearchX, Sl
 import { Dialog, Popover } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import type { Mail } from "@/server/db/inbox";
+import { statuses } from "@/core/review";
+import { useReviews, type InitialReviews } from "./use-reviews";
 import { Navigation } from "./navigation";
 import { Detail } from "./detail";
 import { clock, filterInbox, initialFilters, priorities, queues, routes, teams, type Queue } from "./queue";
@@ -13,7 +15,7 @@ type Filters = typeof initialFilters;
 const sorts = { priority: "Priority", oldest: "Oldest first", newest: "Newest first" };
 
 function FiltersMenu({ filters, change }: { filters: Filters; change: (patch: Partial<Filters>) => void }) {
-  const active = filters.priority || filters.route;
+  const active = filters.priority || filters.route || filters.review;
   return <Popover.Root>
     <Popover.Trigger asChild>
       <Button variant="ghost" size="icon" aria-label="Filter messages" title="Filter messages"
@@ -23,7 +25,7 @@ function FiltersMenu({ filters, change }: { filters: Filters; change: (patch: Pa
       <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="popup filters" aria-label="Filter messages">
         <div className="flex items-center justify-between">
           <strong>Filters</strong>
-          <button className="text-accent" onClick={() => change({ priority: "", route: "" })}>Reset</button>
+          <button className="text-accent" onClick={() => change({ priority: "", route: "", review: "" })}>Reset</button>
         </div>
         <label>Priority
           <select value={filters.priority} onChange={(e) => change({ priority: e.target.value })}>
@@ -37,13 +39,20 @@ function FiltersMenu({ filters, change }: { filters: Filters; change: (patch: Pa
             {Object.entries(routes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
+        <label>Review state
+          <select value={filters.review} onChange={(e) => change({ review: e.target.value })}>
+            <option value="">All states</option>
+            {Object.entries(statuses).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
         <Popover.Close asChild><Button>Done</Button></Popover.Close>
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>;
 }
 
-export function Workspace({ inbox }: { inbox: Mail[] }) {
+export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial: InitialReviews }) {
+  const { inbox, save, reset } = useReviews(baseline, initial);
   const [filters, setFilters] = useState(initialFilters);
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState(false);
@@ -113,9 +122,12 @@ export function Workspace({ inbox }: { inbox: Mail[] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [rows, index, open, current]);
 
-  const nav = { inbox, queue: filters.queue, team: filters.team, choose };
+  const nav = { inbox, queue: filters.queue, team: filters.team, choose, reset: async () => {
+    await reset();
+    choose("all", "");
+  } };
   return (
-    <main className={`workspace ${collapsed ? "collapsed" : ""} ${open ? "reading" : ""}`}>
+    <main className={`workspace ${collapsed ? "collapsed" : ""} ${open && current ? "reading" : ""}`}>
       <aside><Navigation {...nav} close={() => setCollapsed(true)} /></aside>
       <section className="queue" aria-label="Message queue">
         <div className="queue-head">
@@ -163,9 +175,10 @@ export function Workspace({ inbox }: { inbox: Mail[] }) {
               }}/>
             {filters.query ? <button aria-label="Clear search" onClick={() => change({ query: "" })}><X size={16}/></button> : <kbd>/</kbd>}
           </div>
-          {(filters.priority || filters.route || filters.sort !== "priority") &&
-            <button className="mt-3 flex items-center gap-2 text-xs text-accent" onClick={() => change({ route: "", priority: "", sort: "priority" })}>
+          {(filters.priority || filters.route || filters.review || filters.sort !== "priority") &&
+            <button className="mt-3 flex items-center gap-2 text-xs text-accent" onClick={() => change({ route: "", priority: "", review: "", sort: "priority" })}>
               {[priorities[filters.priority as Mail["priority"]], routes[filters.route as Mail["route"]],
+                statuses[filters.review as keyof typeof statuses],
                 filters.sort !== "priority" && sorts[filters.sort as keyof typeof sorts]].filter(Boolean).join(" · ")} <X size={14}/> Reset
             </button>}
         </div>
@@ -178,7 +191,8 @@ export function Workspace({ inbox }: { inbox: Mail[] }) {
                 <time className="ml-auto">{clock(m.received)}</time>
               </span>
               <strong className="truncate">{m.subject || "(No subject)"}</strong>
-              <span className="preview truncate">{m.body}</span>
+              <span className="preview truncate">{m.events.length > 0 &&
+                <span className="mr-2 font-semibold text-accent">{statuses[m.review.status]}</span>}{m.body}</span>
             </button>)}
           {!rows.length && <div className="empty">
             <SearchX size={26}/><strong>No matching messages</strong>
@@ -186,7 +200,7 @@ export function Workspace({ inbox }: { inbox: Mail[] }) {
           </div>}
         </div>
       </section>
-      {current ? <Detail mail={current} inbox={inbox} rows={rows} index={index} select={select} back={back}/> :
+      {current ? <Detail mail={current} inbox={inbox} rows={rows} index={index} select={select} back={back} save={save}/> :
         <div className="empty no-selection"><Inbox size={32}/>No message selected</div>}
     </main>
   );

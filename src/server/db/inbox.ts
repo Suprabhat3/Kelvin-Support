@@ -1,4 +1,6 @@
-import { and, asc, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, eq, exists, gt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { policyVersion } from "../../core/decide";
 import { analysisVersion } from "../../core/replay";
 import { templateVersion } from "../../core/draft";
@@ -6,10 +8,23 @@ import type { Database } from "./connection";
 import { decisions, drafts, messages, tickets } from "./schema";
 
 // Public demo scope. Importing another inbox must never publish it automatically.
-const sample = "4ce813356bda29bce8187cd764f2aa40e42209c1b5b63e44c99adcf371ee65d8";
+export const sample = "4ce813356bda29bce8187cd764f2aa40e42209c1b5b63e44c99adcf371ee65d8";
 
-export async function readInbox(db: Database) {
-  return db.select({
+export async function readInbox(db: Pick<Database, "select">, messageId?: string) {
+  // A save reads only its target, while still checking for later contacts
+  // on the exact ticket within this evaluation.
+  const other = alias(decisions, "other");
+  const contact = alias(messages, "contact");
+  const laterContact = db.select({ one: sql`1` }).from(other)
+    .innerJoin(contact, and(eq(contact.sourceVersion, other.sourceVersion), eq(contact.messageId, other.messageId)))
+    .where(and(
+      eq(other.sourceVersion, decisions.sourceVersion), eq(other.policyVersion, decisions.policyVersion),
+      eq(other.analysisVersion, decisions.analysisVersion), eq(other.reference, decisions.matchedTicket),
+      eq(other.matchedTicket, decisions.matchedTicket), gt(contact.receivedAt, messages.receivedAt),
+    ));
+  const rows = await db.select({
+    newer: exists(laterContact).mapWith(Boolean),
+    decisionId: decisions.id,
     id: messages.messageId,
     received: messages.receivedAt,
     subject: messages.maskedSubject,
@@ -36,6 +51,7 @@ export async function readInbox(db: Database) {
       exported: tickets.exportedAt,
     },
     draft: drafts.body,
+    language: drafts.language,
   }).from(decisions)
     .innerJoin(messages, and(
       eq(messages.sourceVersion, decisions.sourceVersion),
@@ -55,8 +71,15 @@ export async function readInbox(db: Database) {
       eq(decisions.sourceVersion, sample),
       eq(decisions.policyVersion, policyVersion),
       eq(decisions.analysisVersion, analysisVersion),
+      messageId === undefined ? undefined : eq(decisions.messageId, messageId),
     ))
     .orderBy(asc(decisions.priority), asc(messages.receivedAt), asc(decisions.id));
+
+  return rows.map(({ newer, ...row }) => {
+    const evidenceHash = createHash("sha256")
+      .update(JSON.stringify([sample, policyVersion, analysisVersion, row, newer])).digest("hex");
+    return { ...row, newer, evidenceHash };
+  });
 }
 
 export type Mail = Awaited<ReturnType<typeof readInbox>>[number];

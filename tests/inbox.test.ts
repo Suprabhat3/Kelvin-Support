@@ -31,6 +31,8 @@ it("limits the review queue to one trusted sample and joins only exact matches a
     expect(mail("m21").ticket).toBeNull();
     expect(relatedMail(rows, mail("m14"))).toEqual([]);
     expect(relatedMail(rows, mail("m07")).map((m) => m.id)).toEqual(["m01", "m07", "m15"]);
+    expect(rows.filter(m => m.newer).map(m => m.id).sort()).toEqual(["m01", "m07", "m12"]);
+    expect(await readInbox(db, "m12")).toEqual([mail("m12")]);
     expect(filterInbox(rows, { ...initialFilters, team: "DISPATCH", priority: "P1", query: "sr-40112" }))
       .toEqual([mail("m07"), mail("m15")]);
     await db.update(drafts).set({ validated: false }).where(eq(drafts.body, mail("m17").draft!));

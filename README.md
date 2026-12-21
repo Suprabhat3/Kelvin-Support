@@ -1,16 +1,26 @@
 # Kelvin Support
 
-Kelvin's read-only review workspace uses Next.js App Router, TypeScript, Tailwind CSS, Drizzle ORM and libSQL. The [local setup](#local-setup) uses SQLite. The supplied sample inbox and implementation guide live outside this Git repository in `../data/` and `../docs/`.
+Kelvin's review workspace uses Next.js App Router, TypeScript, Tailwind CSS, Drizzle ORM and libSQL. The [local setup](#local-setup) uses SQLite. The supplied sample inbox and implementation guide live outside this Git repository in `../data/` and `../docs/`.
 
 ## Review workspace
 
 Open [the inbox](http://127.0.0.1:3000) after seeding. The most urgent message appears first, then the oldest within each priority. All times use India Standard Time. Use the sidebar to choose a queue or team, then narrow the results by priority, route or search. Changing the sidebar view clears search and filters.
 
-- Start with **m11**. Expand **Decision evidence** and **Auto-reply blocked** to see why this needs a specialist and has no draft.
-- Press `/` and search for **m17**. Compare the visit slot and export age with the proposed reply. Drafts are suggestions only.
+- Start with **m11**. Record the Safety handoff, then mark the local task reviewed. Use **Flag correction** to note a concern without removing the specialist. The demo never contacts the team.
+- Press `/` and search for **m17**. Compare the visit slot and export age with the proposed reply. Try **Edit**, select a greeting or closing, choose a reason and approve the edit. Reload, search again and expand **Original draft** and **Audit history**. You can also approve the original, reject a pending draft or reroute for manual review.
 - Search for **SR-40112**. Select any of the three related messages to follow the dispatch escalation. Matching references do not verify sender identity.
 
-Use the up and down arrows to change selection. On small screens, open a message to read it and return with the back arrow. Phase 1 has no approval, editing, ticket updates or email delivery.
+Use the up and down arrows to change selection. On small screens, open a message to read it and return with the back arrow. The filter menu includes **Review state**. Queue and route counts describe the original recommendations. Team filters follow the current assignment.
+
+### Reviews and corrections
+
+Approval records a local judgement about wording. **No emails are sent and no service tickets are updated.** Factual clauses stay locked. Reject a wrong fact or reroute for investigation. An operational check or unverified duplicate contact keeps approval blocked even after a local task is reviewed. Rerouting supersedes any approval and creates a pending manual task. Protected assignments allow a correction flag instead of reassignment.
+
+The first save starts a private demo in the current browser. Use a private window for a second visitor. **Reset my demo** clears this browser session’s reviews, tasks and audit history across tabs. The baseline stays intact. Local workspaces have no server expiry by default. The browser cookie lasts up to a year. Hosted sessions default to 24 hours. Set `DEMO_TTL_HOURS` to an integer from 1 to 8760 to override expiry.
+
+- The [POST handler](src/app/api/review/route.ts) checks the origin, body size and allowed fields. A random HttpOnly cookie identifies the visitor. The database retains only a hash of its secret.
+- The [review service](src/server/db/reviews.ts) reloads the selected decision, checks ticket evidence and validates [allowed actions](src/core/review.ts). An operation ID deduplicates retries. Stale edits require a reload. A changed evidence fingerprint invalidates an earlier approval.
+- One transaction updates the task or appends a review and records the audit event. The timeline shows revision, time, team changes, reason and policy version. Edited text is stored separately from the original. The demo identifies reviewers by session only. Real operations need staff authentication, access controls and a retention policy.
 
 The [server query](src/server/db/inbox.ts) reads the masked sample for the current policy and analysis versions. Its fingerprint pins the reviewed fictional export so a new import cannot silently replace the demo. The browser filters this bounded queue locally. A larger authenticated inbox will need server-side filtering, pagination and a separate detail query.
 
@@ -88,4 +98,4 @@ Both commands refuse a missing or mismatched remote hostname. Run the seed only 
 
 Run `pnpm test`, `pnpm lint`, `pnpm typecheck` and `pnpm build` inside this directory. The database tests apply the real migration to isolated in-memory SQLite databases and require no credentials. Use `pnpm start` to serve a production build.
 
-To run the [browser checks](e2e/inbox.pw.ts), keep the seeded app running on port 3000. Run `pnpm exec playwright install chromium` once, then `pnpm exec playwright test`. To use an existing Chrome installation instead, set `CHROME_CHANNEL=chrome` in the test environment. Playwright writes failure details to the ignored `out/playwright/` directory.
+The [review tests](tests/reviews.test.ts) cover approval guards, stale evidence, session isolation, retry and rollback. To run the [inbox](e2e/inbox.pw.ts) and [review](e2e/reviews.pw.ts) browser checks, keep the seeded app running on port 3000. Run `pnpm exec playwright install chromium` once, then `pnpm exec playwright test`. To use an existing Chrome installation instead, set `CHROME_CHANNEL=chrome` in the test environment. Playwright writes failure details to the ignored `out/playwright/` directory.
