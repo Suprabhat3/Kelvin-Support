@@ -1,6 +1,18 @@
 # Kelvin Support
 
-Next.js App Router with strict TypeScript, Tailwind CSS, Drizzle ORM and libSQL. The initial page is a placeholder. The sample inbox and implementation guide live outside the application, in `../data/` and `../docs/`.
+Kelvin's read-only review workspace uses Next.js App Router, TypeScript, Tailwind CSS, Drizzle ORM and libSQL. The [local setup](#local-setup) uses SQLite. The supplied sample inbox and implementation guide live outside this Git repository in `../data/` and `../docs/`.
+
+## Review workspace
+
+Open [the inbox](http://127.0.0.1:3000) after seeding. The most urgent message appears first, then the oldest within each priority. All times use India Standard Time. Use the sidebar to choose a queue or team, then narrow the results by priority, route or search. Changing the sidebar view clears search and filters.
+
+- Start with **m11**. Expand **Decision evidence** and **Auto-reply blocked** to see why this needs a specialist and has no draft.
+- Press `/` and search for **m17**. Compare the visit slot and export age with the proposed reply. Drafts are suggestions only.
+- Search for **SR-40112**. Select any of the three related messages to follow the dispatch escalation. Matching references do not verify sender identity.
+
+Use the up and down arrows to change selection. On small screens, open a message to read it and return with the back arrow. Phase 1 has no approval, editing, ticket updates or email delivery.
+
+The [server query](src/server/db/inbox.ts) reads the masked sample for the current policy and analysis versions. Its fingerprint pins the reviewed fictional export so a new import cannot silently replace the demo. The browser filters this bounded queue locally. A larger authenticated inbox will need server-side filtering, pagination and a separate detail query.
 
 ## Offline decision engine
 
@@ -37,7 +49,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000). No credentials are required. Edit `src/app/page.tsx` to change the home page. The `@/` alias resolves to `src/`.
+Open [localhost:3000](http://localhost:3000). No credentials are required. The [home page](src/app/page.tsx) loads the [workspace](src/components/inbox/workspace.tsx) at request time.
 
 ## Database
 
@@ -75,3 +87,5 @@ Both commands refuse a missing or mismatched remote hostname. Run the seed only 
 ## Checks
 
 Run `pnpm test`, `pnpm lint`, `pnpm typecheck` and `pnpm build` inside this directory. The database tests apply the real migration to isolated in-memory SQLite databases and require no credentials. Use `pnpm start` to serve a production build.
+
+To run the [browser checks](e2e/inbox.pw.ts), keep the seeded app running on port 3000. Run `pnpm exec playwright install chromium` once, then `pnpm exec playwright test`. To use an existing Chrome installation instead, set `CHROME_CHANNEL=chrome` in the test environment. Playwright writes failure details to the ignored `out/playwright/` directory.

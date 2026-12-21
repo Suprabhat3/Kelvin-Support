@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kelvin Support",
+  title: "Inbox · Kelvin Support",
   description: "Customer support inbox for Kelvin Home Appliances.",
 };
 
