@@ -16,6 +16,16 @@
 
 Hosted AI and sending stay disabled. Leave OpenAI credentials off Vercel. Sessions expire after 24 hours by default. [Daily cleanup](https://vercel.com/docs/cron-jobs/manage-cron-jobs) runs at 03:00 UTC. If you add a preview environment later, use its own database.
 
+## Before sharing the demo
+
+Use the [local verification record](docs/VERIFICATION.md) as the baseline. Run the following checks on the [hosted demo](https://kelvin-support-v1.vercel.app).
+
+- [ ] Confirm the synthetic inbox loads with 24 messages, 14 drafts and no delivery controls. Open m11 and confirm a reply cannot be approved.
+- [ ] Approve m17 in one browser and reject it in a separate private session. Reload both, compare histories, then reset the first session. The second rejection must remain.
+- [ ] Save a stricter policy preview in Operations and reload. Reset the preview and verify existing reviews remain.
+- [ ] Confirm the edge limit is enabled and review the scheduled cleanup status. An unauthenticated request to `/api/cron/cleanup` should return 401.
+- [ ] Open the repository and the demo links in the README and client note while signed out. Confirm an external reviewer can access both.
+
 ## Database setup for a new database or schema change
 
 The existing database only needs this step again when the schema or sample changes. Before updating an existing database, take a recoverable snapshot. Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in the Git-ignored `.env.local`. Check the selected database, then run from the repository root on a trusted computer.
