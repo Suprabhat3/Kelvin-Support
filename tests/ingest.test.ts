@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { demoSource } from "../fixtures/demo";
 import { expect, it } from "vitest";
 import { buildContexts } from "../src/core/context";
 import { ingestInbox } from "../src/core/ingest";
 import { parseReferences } from "../src/core/references";
 
-const source = readFileSync("../data/client-inbox.json", "utf8");
+const source = demoSource;
 const batch = ingestInbox(source);
 const contexts = buildContexts(batch);
 const byId = new Map(contexts.map((row) => [row.message.messageId, row]));
@@ -13,10 +13,10 @@ it("accounts for every message, separates order IDs and retrieves only exact ser
   expect(byId.size).toBe(24);
   expect(batch.tickets).toHaveLength(13);
   expect(contexts.filter((c) => c.match.kind === "matched")).toHaveLength(16);
-  expect(byId.get("m14")?.match).toEqual({ kind: "malformed", reference: "SR-4011", ticket: null });
-  expect(byId.get("m21")?.match).toEqual({ kind: "missing", reference: "SR-40160", ticket: null });
-  expect(byId.get("m18")?.match).toEqual({ kind: "order", reference: "KH-77960", ticket: null });
-  expect(byId.get("m24")?.match.ticket?.reference).toBe("SR-40133");
+  expect(byId.get("m14")?.match).toEqual({ kind: "malformed", reference: "SR-8101", ticket: null });
+  expect(byId.get("m21")?.match).toEqual({ kind: "missing", reference: "SR-81999", ticket: null });
+  expect(byId.get("m18")?.match).toEqual({ kind: "order", reference: "KH-92018", ticket: null });
+  expect(byId.get("m24")?.match.ticket?.reference).toBe("SR-81024");
   expect(byId.get("m03")?.match.ticket?.status).toBe("closed");
 });
 
@@ -29,9 +29,9 @@ it("reports only masked content and metadata for the two sensitive messages", ()
   expect(JSON.stringify(contexts)).not.toMatch(/\d(?:[ -]?\d){9,}/);
 });
 
-const mail = { id: "test", subject: "", body: "SR-40112", received: "2026-12-11T10:00:00+05:30" };
+const mail = { id: "test", subject: "", body: "SR-81012", received: "2026-12-11T10:00:00+05:30" };
 const ticket = {
-  ticket: "SR-40112", product: "AC", status: "scheduled", visit_date: "2026-12-11", slot: "10:00-13:00",
+  ticket: "SR-81012", product: "AC", status: "scheduled", visit_date: "2026-12-11", slot: "10:00-13:00",
 };
 const example = {
   inbox: [mail],
@@ -45,28 +45,28 @@ it("masks both fields before reference extraction and discards extra fields", ()
   const inbox = [{
     ...mail,
     subject: "Contact sr-12345@example.org or 9876543210",
-    body: "Aadhaar 1234-5678-9012. Email a+b@example.org about SR-40112.",
+    body: "Aadhaar 1234-5678-9012. Email a+b@example.org about SR-81012.",
     attachments: ["secret.pdf"],
   }];
   const [{ message, match }] = prepare(inbox);
   expect(message.maskedSubject).toBe("Contact [EMAIL] or [PHONE]");
-  expect(message.maskedBody).toBe("Aadhaar [AADHAAR]. Email [EMAIL] about SR-40112.");
+  expect(message.maskedBody).toBe("Aadhaar [AADHAAR]. Email [EMAIL] about SR-81012.");
   expect(message.redactionTypes).toEqual(["EMAIL", "PHONE", "AADHAAR"]);
   expect(match.kind).toBe("matched");
   expect(JSON.stringify(message)).not.toContain("secret.pdf");
 });
 
 it("deduplicates equivalent mentions and never truncates or combines tokens across fields", () => {
-  expect(parseReferences("SR-40112. sr 40112 KH-12345", "sr-40112")).toEqual({
-    service: ["SR-40112"], orders: ["KH-12345"], malformed: [],
+  expect(parseReferences("SR-81012. sr 81012 KH-12345", "sr-81012")).toEqual({
+    service: ["SR-81012"], orders: ["KH-12345"], malformed: [],
   });
-  expect(parseReferences("SR", "40112").service).toEqual([]);
-  for (const body of ["SR-401123", "SR-40112X", "SR-40112-1", "XSR-40112", "SR40112", "SR--40112"]) {
+  expect(parseReferences("SR", "81012").service).toEqual([]);
+  for (const body of ["SR-810123", "SR-81012X", "SR-81012-1", "XSR-81012", "SR81012", "SR--81012"]) {
     expect(prepare([{ ...mail, body }])[0].match.ticket).toBeNull();
   }
 });
 
-it.each(["SR-40113", "SR-4011", "KH-40112"])("withholds ticket facts when another candidate is %s", (subject) => {
+it.each(["SR-81013", "SR-8101", "KH-81012"])("withholds ticket facts when another candidate is %s", (subject) => {
   expect(prepare([{ ...mail, subject }])[0].match).toEqual({
     kind: "ambiguous", reference: null, ticket: null,
   });
@@ -88,7 +88,7 @@ it("orders by instant, keeps input order on ties and counts only contacts so far
 
 it("does not reveal later export data to earlier contacts", () => {
   const [row] = prepare([{ ...mail, received: "2026-12-11T01:29:59Z" }]);
-  expect(row.match).toEqual({ kind: "future_snapshot", reference: "SR-40112", ticket: null });
+  expect(row.match).toEqual({ kind: "future_snapshot", reference: "SR-81012", ticket: null });
   expect(row.visitWindow).toBeNull();
 });
 

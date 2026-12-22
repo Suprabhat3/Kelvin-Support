@@ -1,6 +1,8 @@
 import type { MessageContext } from "./context";
 import type { Recommendation } from "./decide";
 
+export const baselineLimits = { scheduledVisits: true, freshnessMinutes: 120, contactThreshold: 3 } as const;
+
 type Verification = {
   liveSource: boolean;
   senderVerified: boolean;
@@ -32,7 +34,7 @@ export function evaluateShadow(
   if (!verification.liveSource) blockers.push("STATIC_EXPORT");
   if (ctx.match.kind !== "matched") blockers.push("NO_UNIQUE_MATCH");
   if (ctx.snapshotAgeMinutes < 0) blockers.push("FUTURE_SNAPSHOT");
-  if (ctx.snapshotAgeMinutes > 120) blockers.push("STALE_SNAPSHOT");
+  if (ctx.snapshotAgeMinutes > baselineLimits.freshnessMinutes) blockers.push("STALE_SNAPSHOT");
   if ((ctx.contactNumber ?? 0) > 1 && !verification.duplicateResolved) blockers.push("RELATED_CONTACT");
   if (verification.newerMessage) blockers.push("NEWER_MESSAGE");
   if (verification.pendingIntervention || result.responseMode === "DRAFT_REQUIRES_ACTION") {

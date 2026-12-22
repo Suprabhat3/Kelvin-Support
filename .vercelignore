@@ -1,0 +1,24 @@
+# Upload only the Next.js build inputs. The synthetic fixture is a source import.
+/*
+!src
+!fixtures
+!next.config.ts
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vercel.json
+fixtures/*
+!fixtures/demo.ts
+
+# Keep these out even if copied under a source directory.
+.env*
+*.pem
+*.key
+*.log*
+*.db*
+*.sqlite*
+*.csv
+client-inbox.json
+triage.json
+comparison.json

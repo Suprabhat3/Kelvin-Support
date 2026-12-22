@@ -224,6 +224,12 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
   nav button { padding-block: 7px; }
   .mode { padding-block: 12px; margin-top: 2px; }
 }
+@media (min-width: 1041px) and (max-height: 895px) {
+  .navigation nav h2:not(:first-child) { margin-top: 14px; }
+  .navigation nav button { padding-block: 6px; }
+  .navigation nav { padding-bottom: 5px; }
+  .sidebar-foot { padding-top: 2px; }
+}
 @media (max-width: 1040px) {
   .workspace, .workspace.collapsed { grid-template-columns: clamp(310px, 38vw, 375px) minmax(0,1fr); }
   .workspace aside, .expand { display: none; }

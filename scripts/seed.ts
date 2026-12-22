@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readSample } from "./sample";
+import { localClient } from "../src/server/sample";
 import { buildContexts } from "../src/core/context";
-import { InboxError, ingestInbox } from "../src/core/ingest";
+import { InboxError } from "../src/core/ingest";
 import { DatabaseConfigError } from "../src/server/db/config";
 import { connectDatabase } from "../src/server/db/connection";
 import { seedSnapshot } from "../src/server/db/seed";
@@ -8,10 +9,7 @@ import { commandTarget } from "./target";
 
 async function main() {
   const config = commandTarget("db:seed");
-  const source = await readFile("../data/client-inbox.json", "utf8").catch(() => {
-    throw new InboxError("Cannot read ../data/client-inbox.json.");
-  });
-  const snapshot = ingestInbox(source);
+  const snapshot = await readSample(config.kind === "sqlite" && localClient(process.env));
   const matched = buildContexts(snapshot).filter((row) => row.match.kind === "matched").length;
   const db = await connectDatabase(config);
   try {

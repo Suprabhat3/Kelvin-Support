@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { demoSource } from "../fixtures/demo";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { ingestInbox } from "../src/core/ingest";
@@ -6,7 +6,7 @@ import { connectDatabase, type Database } from "../src/server/db/connection";
 import { decisions, drafts, messages, tickets } from "../src/server/db/schema";
 import { seedSnapshot } from "../src/server/db/seed";
 
-const source = readFileSync("../data/client-inbox.json", "utf8");
+const source = demoSource;
 const snapshot = ingestInbox(source);
 const first = { messagesAdded: 24, ticketsAdded: 13, decisionsAdded: 24, draftsAdded: 14 };
 const unchanged = { messagesAdded: 0, ticketsAdded: 0, decisionsAdded: 0, draftsAdded: 0 };

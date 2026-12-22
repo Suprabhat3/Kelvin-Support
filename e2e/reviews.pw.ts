@@ -13,6 +13,12 @@ async function reset(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+test("a visitor cannot invoke scheduled cleanup", async ({ request }) => {
+  const response = await request.get("/api/cron/cleanup");
+  expect(response.status()).toBe(401);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+});
+
 test("two visitors review the same draft independently, reload and reset", async ({ page, browser, baseURL }) => {
   const other = await browser.newPage({ baseURL });
   try {

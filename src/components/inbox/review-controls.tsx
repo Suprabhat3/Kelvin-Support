@@ -58,7 +58,7 @@ function Confirm({ trigger, title, description, children, submit, confirm, disab
 
 export function ResetDemo({ reset }: { reset: () => Promise<void> }) {
   return <Confirm title="Reset my demo?" confirm="Reset my demo" submit={reset}
-    description="This permanently removes this browser’s demo reviews, task changes and audit history across all tabs. The original inbox and other visitors’ reviews stay intact."
+    description="This permanently removes this browser’s demo reviews, task changes, policy preview and audit history across all tabs. The original inbox and other visitors’ reviews stay intact."
     trigger={<button className="shortcut"><RotateCcw size={16}/>Reset my demo</button>}/>;
 }
 

@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+test("preview stricter policy, inspect affected mail and reset without losing a review", async ({ page }) => {
+  await page.goto("/");
+  const ops = page.getByRole("button", { name: "Operations", exact: true });
+  await page.getByLabel("Search inbox").fill("m17");
+  await page.getByRole("button", { name: "Approve draft" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve draft" }).click();
+  await expect(page.locator(".review-status")).toHaveText("Approved");
+  await ops.click();
+  const counts = (label: string) => page.getByRole("row").filter({ hasText: label }).getByRole("cell");
+  await expect(page.locator(".ops-progress")).toContainText("100% unchanged");
+  await expect(counts("Visit candidates")).toHaveText(["7", "7"]);
+  await expect(counts("Distinct tickets")).toHaveText(["6", "6"]);
+  await page.getByLabel("Maximum record age").selectOption("60");
+  await expect(counts("Over age limit")).toHaveText(["6", "7"]);
+  await page.getByLabel("Escalate on").selectOption("2");
+  await expect(counts("Urgent across inbox")).toHaveText(["5", "6"]);
+  await expect(page.getByRole("button", { name: "Show 4 more" })).toBeInViewport({ ratio: 1 });
+  await expect(counts("Eligible for auto-reply")).toHaveText(["0", "0"]);
+  await page.getByText("Save preview", { exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved · Revision 1");
+  await page.reload();
+  await ops.click();
+  await expect(page.getByLabel("Escalate on")).toHaveValue("2");
+  await page.getByText(/Inspect visit candidates/).click();
+  await page.getByRole("button", { name: /m22.*New urgent review/ }).click();
+  await expect(page.getByRole("article")).toContainText("Message m22");
+  await expect(page.getByRole("article")).toContainText("Approval blocked");
+  await ops.click();
+  await page.getByLabel("Future visits").selectOption("false");
+  await expect(counts("Visit candidates")).toHaveText(["7", "0"]);
+  await page.getByText("Reset preview", { exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved · Revision 2");
+  await expect(counts("Visit candidates")).toHaveText(["7", "7"]);
+  await page.getByRole("button", { name: "Back to inbox" }).click();
+  await page.getByLabel("Search inbox").fill("m17");
+  await expect(page.locator(".review-status")).toHaveText("Approved");
+});
+
+test("mobile operations leads to critical case and shows no horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Operations", exact: true }).click();
+  await page.getByText(/Inspect visit candidates/).click();
+  const section = page.getByRole("region", { name: "Operations" });
+  expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= 360)).toBe(true);
+  await page.getByLabel("Minutes saved per draft").selectOption("3");
+  await expect(page.getByText("30 hours")).toBeVisible();
+  await page.getByRole("button", { name: /Critical/ }).click();
+  await expect(page.getByRole("article")).toContainText("Message m11");
+  await expect(page.getByRole("button", { name: "Approve draft" })).toHaveCount(0);
+});

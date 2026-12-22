@@ -5,9 +5,11 @@ import { ArrowDownWideNarrow, Check, Inbox, Menu, PanelLeft, Search, SearchX, Sl
 import { Dialog, Popover } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import type { Mail } from "@/server/db/inbox";
+import type { Insights } from "@/server/ai/insights";
 import { statuses } from "@/core/review";
 import { useReviews, type InitialReviews } from "./use-reviews";
 import { Navigation } from "./navigation";
+import { Operations } from "./operations";
 import { Detail } from "./detail";
 import { clock, filterInbox, initialFilters, priorities, queues, routes, teams, type Queue } from "./queue";
 
@@ -51,8 +53,9 @@ function FiltersMenu({ filters, change }: { filters: Filters; change: (patch: Pa
   </Popover.Root>;
 }
 
-export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial: InitialReviews }) {
-  const { inbox, save, reset } = useReviews(baseline, initial);
+export function Workspace({ inbox: baseline, initial, insights }: { inbox: Mail[]; initial: InitialReviews; insights: Insights }) {
+  const { inbox, save, reset, preview } = useReviews(baseline, initial);
+  const [operations, setOperations] = useState(false);
   const [filters, setFilters] = useState(initialFilters);
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState(false);
@@ -73,6 +76,7 @@ export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial
   }
 
   function choose(queue: Queue, team: string) {
+    setOperations(false);
     change({ ...initialFilters, queue, team, sort: filters.sort });
     setDrawer(false);
   }
@@ -93,9 +97,10 @@ export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial
 
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [current?.id, open]);
+  }, [current?.id, open, operations]);
 
   useEffect(() => {
+    if (operations) return;
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('[role="dialog"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -120,31 +125,42 @@ export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rows, index, open, current]);
+  }, [rows, index, open, current, operations]);
 
-  const nav = { inbox, queue: filters.queue, team: filters.team, choose, reset: async () => {
-    await reset();
-    choose("all", "");
-  } };
+  const nav = {
+    inbox, queue: filters.queue, team: filters.team, choose, operations,
+    showOperations: () => { setDrawer(false); setOperations(true); },
+    reset: async () => {
+      await reset();
+      choose("all", "");
+    },
+  };
+  const menu = <>
+    <Dialog.Root open={drawer} onOpenChange={setDrawer}>
+      <Dialog.Trigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Open navigation" className="drawer-toggle"><Menu size={19}/></Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay"/>
+        <Dialog.Content className="drawer" aria-describedby={undefined}>
+          <Dialog.Title className="sr-only">Inbox navigation</Dialog.Title>
+          <Navigation {...nav} close={() => setDrawer(false)} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+    {collapsed && <Button size="icon" variant="ghost" aria-label="Open sidebar" className="expand" onClick={() => setCollapsed(false)}><PanelLeft size={17}/></Button>}
+  </>;
   return (
     <main className={`workspace ${collapsed ? "collapsed" : ""} ${open && current ? "reading" : ""}`}>
       <aside><Navigation {...nav} close={() => setCollapsed(true)} /></aside>
+      {operations ? <Operations inbox={inbox} preview={preview} menu={menu}
+        back={() => setOperations(false)}
+        queue={queue => choose(queue, "")}
+        inspect={id => { setOperations(false); select(id); }}/> : <>
       <section className="queue" aria-label="Message queue">
         <div className="queue-head">
           <div className="flex items-center gap-2">
-            <Dialog.Root open={drawer} onOpenChange={setDrawer}>
-              <Dialog.Trigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open navigation" className="drawer-toggle"><Menu size={19}/></Button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="overlay"/>
-                <Dialog.Content className="drawer" aria-describedby={undefined}>
-                  <Dialog.Title className="sr-only">Inbox navigation</Dialog.Title>
-                  <Navigation {...nav} close={() => setDrawer(false)} />
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
-            {collapsed && <Button size="icon" variant="ghost" aria-label="Open sidebar" className="expand" onClick={() => setCollapsed(false)}><PanelLeft size={17}/></Button>}
+            {menu}
             <h1 className="truncate">{heading}</h1>
             <span className="count" aria-live="polite">{rows.length}</span>
             <div className="ml-auto flex">
@@ -200,8 +216,9 @@ export function Workspace({ inbox: baseline, initial }: { inbox: Mail[]; initial
           </div>}
         </div>
       </section>
-      {current ? <Detail mail={current} inbox={inbox} rows={rows} index={index} select={select} back={back} save={save}/> :
+      {current ? <Detail mail={current} insight={insights[current.id]} inbox={inbox} rows={rows} index={index} select={select} back={back} save={save}/> :
         <div className="empty no-selection"><Inbox size={32}/>No message selected</div>}
+      </>}
     </main>
   );
 }

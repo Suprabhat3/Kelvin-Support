@@ -1,5 +1,6 @@
 import type { Analysis, Evidence } from "./analyse";
 import type { MessageContext } from "./context";
+import { baselineLimits } from "./shadow";
 
 export const policyVersion = "kelvin-v1";
 type Priority = "P0" | "P1" | "P2" | "P3" | "P4";
@@ -55,7 +56,7 @@ export function decide(ctx: MessageContext, analysis: Analysis) {
   const enquiry = has("STATUS") || has("ARRIVAL");
   const complaint = has("COMPLAINT");
   const sensitive = flag("SENSITIVE_DOCUMENT") || has("DOCUMENTS");
-  const repeat = contacts >= 3 || (contacts >= 2 && sameDay && enquiry);
+  const repeat = contacts >= baselineLimits.contactThreshold || (contacts >= 2 && sameDay && enquiry);
 
   // Collect independent tasks before selecting the highest-priority owner.
   const tasks: Action[] = [];
@@ -77,6 +78,7 @@ export function decide(ctx: MessageContext, analysis: Analysis) {
     (enquiry && (has("CANCEL") || has("SALES") || has("SUPPLIER") ||
       (has("REFUND") && (has("ARRIVAL") || match.kind === "matched"))));
   if (conflicting) issues.push("CONFLICTING_INTENTS");
+  if (analysis.needsReview) issues.push("SEMANTIC_DISAGREEMENT");
   if (match.kind === "ambiguous") issues.push("AMBIGUOUS_REFERENCE");
   if (match.kind === "future_snapshot") issues.push("FUTURE_SNAPSHOT");
   if (flag("INJECTION") || flag("UNCERTAIN_REDACTION") || flag("CHANGE_REQUEST")) issues.push("UNSAFE_OR_UNSUPPORTED");

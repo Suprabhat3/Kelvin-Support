@@ -1,6 +1,6 @@
-import { migrate } from "drizzle-orm/libsql/migrator";
 import { DatabaseConfigError } from "../src/server/db/config";
-import { connectDatabase, verifyForeignKeys } from "../src/server/db/connection";
+import { connectDatabase } from "../src/server/db/connection";
+import { applyMigrations } from "./migrations";
 import { commandTarget } from "./target";
 
 async function main() {
@@ -8,11 +8,7 @@ async function main() {
 
   const db = await connectDatabase(config);
   try {
-    await migrate(db, { migrationsFolder: "./drizzle" });
-    // libSQL temporarily disables foreign keys during schema migrations.
-    await verifyForeignKeys(db.$client);
-    const violations = await db.$client.execute("PRAGMA foreign_key_check");
-    if (violations.rows.length) throw new Error("Foreign key violations detected.");
+    await applyMigrations(db);
     console.log(`Migrations up to date (${config.kind}). Foreign key checks passed.`);
   } finally {
     db.$client.close();

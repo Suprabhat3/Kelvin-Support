@@ -1,4 +1,5 @@
 import { inArray, sql } from "drizzle-orm";
+import type { Limits, Simulation } from "../../core/operations";
 import {
   check,
   foreignKey,
@@ -125,12 +126,7 @@ export const workspaces = sqliteTable("workspaces", {
   createdAt: instant("created_at").notNull().$defaultFn(() => new Date()),
   expiresAt: instant("expires_at"),
   revision: integer("revision").notNull().default(0),
-  simulation: text("simulation", { mode: "json" }).$type<{
-    version: number;
-    freshnessMinutes: number;
-    contactThreshold: number;
-    scheduledVisits: boolean;
-  }>(),
+  simulation: text("simulation", { mode: "json" }).$type<Simulation>(),
 }, (t) => [
   unique("workspace_snapshot").on(t.sourceVersion, t.id),
   index("workspaces_expiry").on(t.expiresAt),
@@ -212,6 +208,7 @@ export const auditLogs = sqliteTable("audit_logs", {
     evidenceHash?: string;
     requestHash?: string;
     simulationVersion?: number;
+    limits?: Limits;
   }>(),
 }, (t) => [
   ...workspaceLinks(t),

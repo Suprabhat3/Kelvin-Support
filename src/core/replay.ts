@@ -1,15 +1,24 @@
-import { analyse } from "./analyse";
+import { analyse, type Analysis } from "./analyse";
 import { buildContexts, type MessageContext } from "./context";
 import { decide, type Recommendation } from "./decide";
 import { buildDraft, templateVersion } from "./draft";
 import type { InboxSnapshot } from "./ingest";
 import { evaluateShadow } from "./shadow";
 
-export const analysisVersion = "offline-v1+" + templateVersion;
+export const analysisVersion = "offline-v2+" + templateVersion;
 
-function evaluate(ctx: MessageContext) {
-  const analysis = analyse(ctx.message);
+export function evaluate(ctx: MessageContext, analysis: Analysis, version: string, baseline?: Recommendation) {
   const proposed = decide(ctx, analysis);
+  // A new conflict can add tasks but must never downgrade an urgent handoff.
+  if (baseline?.route === "HUMAN" && (proposed.priority > baseline.priority || proposed.route !== "HUMAN")) {
+    proposed.priority = baseline.priority;
+    proposed.owner = baseline.owner;
+    proposed.route = baseline.route;
+    proposed.responseMode = baseline.responseMode;
+    proposed.primaryAction = baseline.primaryAction;
+    proposed.actions = [...new Set([...baseline.actions, ...proposed.actions])];
+    proposed.reasons = [...new Set([...baseline.reasons, ...proposed.reasons])];
+  }
   const { draft, validation } = buildDraft(ctx, proposed);
   const result: Recommendation = validation === "failed" ? {
     ...proposed, route: "HUMAN", priority: "P2", owner: "SUPPORT", responseMode: "HUMAN_ONLY",
@@ -18,7 +27,7 @@ function evaluate(ctx: MessageContext) {
   } : proposed;
   return {
     ...result,
-    analysisVersion,
+    analysisVersion: version,
     receivedAt: ctx.message.receivedAt.toISOString(),
     referenceState: ctx.match.kind,
     ticketStatus: ctx.match.ticket?.status ?? null,
@@ -31,7 +40,7 @@ function evaluate(ctx: MessageContext) {
 }
 
 export function replay(snapshot: InboxSnapshot) {
-  return buildContexts(snapshot).map(evaluate);
+  return buildContexts(snapshot).map(ctx => evaluate(ctx, analyse(ctx.message), analysisVersion));
 }
 
 export type Decision = ReturnType<typeof evaluate>;

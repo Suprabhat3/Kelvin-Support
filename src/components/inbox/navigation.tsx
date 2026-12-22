@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  ArrowUpRight, ChevronDown, ChevronUp, CircleEllipsis, ClipboardList,
+  ArrowUpRight, ChartNoAxesCombined, ChevronDown, ChevronUp, CircleEllipsis, ClipboardList,
   FilePenLine, Inbox, Keyboard, PanelLeft, ShieldCheck, Siren, X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -19,7 +19,8 @@ const colors = {
   INSTALLATION: "#529195", FINANCE: "#7786a0", NONE: "#939393",
 };
 
-export function Navigation({ inbox, queue, team, choose, close, reset }: {
+export function Navigation({ inbox, queue, team, choose, close, reset, operations, showOperations }: {
+  operations: boolean; showOperations: () => void;
   inbox: Mail[]; queue: Queue; team: string;
   reset: () => Promise<void>;
   choose: (queue: Queue, team: string) => void; close: () => void;
@@ -42,17 +43,18 @@ export function Navigation({ inbox, queue, team, choose, close, reset }: {
         </Button>
       </div>
       <nav aria-label="Inbox views" className="min-h-0 flex-1 overflow-y-auto">
+        <button aria-pressed={operations} onClick={showOperations}><ChartNoAxesCombined size={17}/>Operations</button>
         <h2>Queues</h2>
         {(Object.keys(queues) as Queue[]).map((key) => {
           const Icon = icons[key];
-          return <button key={key} aria-pressed={!team && queue === key} onClick={() => choose(key, "")}>
+          return <button key={key} aria-pressed={!operations && !team && queue === key} onClick={() => choose(key, "")}>
             <Icon size={17} />{queues[key]}
             <span>{inbox.filter((m) => inQueue(m, key)).length}</span>
           </button>;
         })}
         <h2>Teams</h2>
         {owners.slice(0, showAll ? undefined : 5).map((owner) =>
-          <button key={owner} aria-pressed={owner === team} onClick={() => choose("all", owner)}>
+          <button key={owner} aria-pressed={!operations && owner === team} onClick={() => choose("all", owner)}>
             <i style={{ background: colors[owner] }} />{teams[owner]}
             <span>{inbox.filter((m) => m.owner === owner).length}</span>
           </button>)}
@@ -81,7 +83,7 @@ export function Navigation({ inbox, queue, team, choose, close, reset }: {
         <div className="mode"><ShieldCheck size={21}/><div>
           <strong>Review mode</strong>
           <p>Sending disabled</p>
-          <p>{inbox.filter((m) => m.eligible).length} of {inbox.length} eligible for auto-reply</p>
+          <p>{inbox.filter((m) => m.eligible).length} of {inbox.length} eligible</p>
         </div></div>
       </div>
     </div>

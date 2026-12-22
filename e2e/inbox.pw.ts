@@ -47,7 +47,7 @@ test("filter, sort, recover from empty results and navigate linked contacts", as
   await page.getByRole("button", { name: "Sort messages" }).click();
   await page.getByText("Newest first").click();
   await expect(page.getByRole("article")).toContainText("Message m24");
-  await page.getByLabel("Search inbox").fill("sr-40112");
+  await page.getByLabel("Search inbox").fill("sr-81012");
   await expect(rows).toHaveCount(3);
   await page.locator(".history button").first().click();
   await expect(page.getByRole("article")).toContainText("Message m01");

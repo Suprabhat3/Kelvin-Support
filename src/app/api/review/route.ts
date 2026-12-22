@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb } from "@/server/db";
+import { reviewCookie } from "@/server/db/inbox";
 import { mutate, requestSchema, ReviewError, startSession } from "@/server/db/reviews";
 
 const hosted = process.env.VERCEL === "1" || ["preview", "production"].includes(process.env.VERCEL_ENV ?? "");
@@ -49,14 +50,14 @@ async function parseRequest(request: NextRequest) {
   let input: unknown;
   try { input = JSON.parse(body + decoder.decode()); } catch { input = null; }
   const result = requestSchema.safeParse(input);
-  if (!result.success) throw new ReviewError(400, "Use a listed action, correction reason and approved wording.");
+  if (!result.success) throw new ReviewError(400, "Use a listed action, correction reason, approved wording or valid preview limits.");
   return result.data;
 }
 
 export async function POST(request: NextRequest) {
   try {
     const input = await parseRequest(request);
-    const token = request.cookies.get("kelvin-review")?.value;
+    const token = request.cookies.get(reviewCookie)?.value;
     const db = await getDb();
     if (input.action === "start") {
       const hours = process.env.DEMO_TTL_HOURS ? Number(process.env.DEMO_TTL_HOURS) : hosted ? 24 : null;
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
       }
       const { session, secret } = await startSession(db, token, hours);
       const response = NextResponse.json({ session }, { headers });
-      if (secret) response.cookies.set("kelvin-review", secret, {
+      if (secret) response.cookies.set(reviewCookie, secret, {
         httpOnly: true, sameSite: "lax", secure: hosted || request.nextUrl.protocol === "https:",
         path: "/", maxAge: (hours ?? 8760) * 3600,
       });
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
     }
     const result = await mutate(db, token, input);
     const response = NextResponse.json(result, { headers });
-    if (input.action === "reset") response.cookies.delete("kelvin-review");
+    if (input.action === "reset") response.cookies.delete(reviewCookie);
     return response;
   } catch (error) {
     const failure = error instanceof ReviewError ? error :

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { demoSource } from "../fixtures/demo";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -13,7 +13,7 @@ it("limits the review queue to one trusted sample and joins only exact matches a
   const db = await connectDatabase({ kind: "sqlite", url: "file::memory:" });
   try {
     await migrate(db, { migrationsFolder: "./drizzle" });
-    const source = readFileSync("../data/client-inbox.json", "utf8");
+    const source = demoSource;
     const other = JSON.parse(source);
     other.inbox[0].subject = "Private copy";
     await seedSnapshot(db, ingestInbox(JSON.stringify(other)));
@@ -33,7 +33,7 @@ it("limits the review queue to one trusted sample and joins only exact matches a
     expect(relatedMail(rows, mail("m07")).map((m) => m.id)).toEqual(["m01", "m07", "m15"]);
     expect(rows.filter(m => m.newer).map(m => m.id).sort()).toEqual(["m01", "m07", "m12"]);
     expect(await readInbox(db, "m12")).toEqual([mail("m12")]);
-    expect(filterInbox(rows, { ...initialFilters, team: "DISPATCH", priority: "P1", query: "sr-40112" }))
+    expect(filterInbox(rows, { ...initialFilters, team: "DISPATCH", priority: "P1", query: "sr-81012" }))
       .toEqual([mail("m07"), mail("m15")]);
     await db.update(drafts).set({ validated: false }).where(eq(drafts.body, mail("m17").draft!));
     expect((await readInbox(db)).find((m) => m.id === "m17")?.draft).toBeNull();

@@ -1,9 +1,10 @@
+import { demoSource } from "../fixtures/demo";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ingestInbox } from "../src/core/ingest";
 import { buildReport, reviewCsv } from "../src/core/report";
 
-const source = readFileSync("../data/client-inbox.json", "utf8");
+const source = demoSource;
 const report = buildReport(ingestInbox(source));
 const rows = report.decisions;
 const byId = new Map(rows.map((d) => [d.messageId, d]));
@@ -11,7 +12,7 @@ const csv = reviewCsv(report).trimEnd().split("\r\n");
 
 // This independent fixture contains eight plain fields per line and no quoted text.
 // Only tests read it. Compare by key so coverage does not depend on file order.
-const [header, ...expected] = readFileSync("../docs/fixtures/expected-decisions.csv", "utf8")
+const [header, ...expected] = readFileSync("fixtures/expected-decisions.csv", "utf8")
   .trim().split(/\r?\n/);
 
 it("covers exactly 24 unique fixture messages in both reports", () => {
@@ -72,7 +73,7 @@ it("uses explicit dates, accurate slots, and no unsupported outcome or ETA", () 
   expect(byId.get("m10")?.draft?.body).toContain("waiting for a part");
   expect(byId.get("m10")?.draft?.body).not.toMatch(/tomorrow|\d:\d{2}|will arrive/i);
   expect(byId.get("m13")?.draft?.body).not.toMatch(/cancelled|canceled|freed/i);
-  expect(byId.get("m14")?.draft?.body).not.toContain("4011");
+  expect(byId.get("m14")?.draft?.body).not.toContain("8101");
   expect(byId.get("m04")?.draft?.body).not.toMatch(/\d:\d{2}/);
 });
 

@@ -4,6 +4,8 @@ import { z } from "zod";
 import { policyVersion } from "../../core/decide";
 import { renderTemplate } from "../../core/draft";
 import { analysisVersion } from "../../core/replay";
+import { initialSimulation } from "../../core/operations";
+import { baselineLimits } from "../../core/shadow";
 import {
   closings, composeReply, correctionReasons, destinations, greetings, reviewState,
   type EventKind, type ReviewEvent, type ReviewHistory,
@@ -31,6 +33,14 @@ export const requestSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
   z.strictObject({ action: z.literal("reset"), session: digest, revision }),
   z.strictObject({
+    action: z.literal("simulate"), session: digest, operationId: z.uuid(), revision,
+    limits: z.strictObject({
+      scheduledVisits: z.boolean(),
+      freshnessMinutes: z.int().min(1).max(baselineLimits.freshnessMinutes),
+      contactThreshold: z.int().min(2).max(baselineLimits.contactThreshold),
+    }),
+  }),
+  z.strictObject({
     action: z.literal("save"), session: digest, operationId: z.uuid(),
     message: z.string().max(128), revision, evidenceHash: digest, change,
   }),
@@ -57,12 +67,19 @@ async function active(db: Reader, token?: string) {
   return workspace;
 }
 
+export async function cleanupExpired(db: Database, now = new Date()) {
+  const result = await db.delete(workspaces).where(and(
+    eq(workspaces.sourceVersion, sample), lte(workspaces.expiresAt, now),
+  ));
+  return result.rowsAffected;
+}
+
 export async function startSession(db: Database, token: string | undefined, ttlHours: number | null) {
   const existing = await active(db, token);
   if (existing) return { session: hash(existing.id) };
   const secret = randomBytes(32).toString("hex");
   const expiresAt = ttlHours === null ? null : new Date(Date.now() + ttlHours * 3600000);
-  if (expiresAt) await db.delete(workspaces).where(lte(workspaces.expiresAt, new Date()));
+  if (expiresAt) await cleanupExpired(db);
   const [row] = await db.insert(workspaces).values({
     sessionTokenHash: hash(secret), sourceVersion: sample, expiresAt,
   }).returning({ id: workspaces.id });
@@ -98,6 +115,7 @@ export async function loadReviews(db: Database, token?: string) {
   return {
     session: workspace ? hash(workspace.id) : null,
     revision: workspace?.revision ?? 0,
+    simulation: workspace?.simulation ?? initialSimulation,
     history: workspace ? await history(db, workspace.id) : {} as ReviewHistory,
   };
 }
@@ -139,17 +157,36 @@ export async function mutate(db: Database, token: string | undefined, input: Exc
       return { reset: true };
     }
 
+    const requestHash = hash(JSON.stringify(input));
+    const [prior] = await tx.select({ meta: auditLogs.metadata }).from(auditLogs)
+      .where(and(eq(auditLogs.workspaceId, workspaceId), eq(auditLogs.operationId, input.operationId)));
+    if (prior && prior.meta?.requestHash !== requestHash) conflict();
+
+    if (input.action === "simulate") {
+      const previous = workspace.simulation ?? initialSimulation;
+      if (prior) {
+        if (previous.version !== prior.meta?.simulationVersion) conflict();
+        return { simulation: previous };
+      }
+      if (input.revision !== previous.version) conflict();
+      if (previous.version >= 100) throw new ReviewError(429, "Preview limit reached for this demo.");
+      const simulation = { ...input.limits, version: previous.version + 1 };
+      const update = await tx.update(workspaces).set({ simulation, revision: workspace.revision + 1 }).where(current);
+      if (!update.rowsAffected) conflict();
+      await tx.insert(auditLogs).values({
+        workspaceId, sourceVersion: sample, eventType: "simulation", operationId: input.operationId,
+        revision: simulation.version, metadata: { policyVersion, simulationVersion: simulation.version, requestHash, limits: input.limits },
+      });
+      return { simulation };
+    }
+
     const [mail] = await readInbox(tx, input.message);
     if (!mail) throw new ReviewError(404, "Message unavailable.");
     if (input.evidenceHash !== mail.evidenceHash) conflict();
     const decisionId = mail.decisionId;
     const events = (await history(tx, workspaceId, decisionId))[mail.id] ?? [];
     const state = reviewState(mail, events);
-    const requestHash = hash(JSON.stringify(input));
-    const [prior] = await tx.select({ meta: auditLogs.metadata }).from(auditLogs)
-      .where(and(eq(auditLogs.workspaceId, workspaceId), eq(auditLogs.operationId, input.operationId)));
     if (prior) {
-      if (prior.meta?.requestHash !== requestHash) conflict();
       return { events, revision: workspace.revision };
     }
     if (state.revision !== input.revision) conflict();

@@ -22,6 +22,7 @@
 client-inbox.json
 review.csv
 triage.json
+comparison.json
 
 # production
 /build
@@ -49,6 +50,11 @@ triage.json
 
 # vercel
 .vercel
+.turso/
+.turso.json
+*.token
+*.p12
+*.pfx
 
 # typescript
 *.tsbuildinfo

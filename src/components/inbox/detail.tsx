@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Mail } from "@/server/db/inbox";
+import type { Insight } from "@/server/ai/insights";
+import { AiComparison } from "./ai-comparison";
 import { calendar, clock, label, priorities, relatedMail, routes, teams } from "./queue";
 import { actions, blockers, reasons } from "./explanations";
 import { statuses, type ReviewedMail } from "@/core/review";
@@ -36,7 +38,7 @@ function TicketDetails({ mail }: { mail: Mail }) {
   </section>;
 }
 
-function Decision({ mail }: { mail: ReviewedMail }) {
+function Decision({ mail, insight }: { mail: ReviewedMail; insight?: Insight }) {
   const danger = mail.priority === "P0";
   const Icon = danger ? TriangleAlert : mail.route === "HUMAN" ? ShieldAlert :
     mail.route === "READY" ? CircleCheck : ClipboardList;
@@ -69,12 +71,14 @@ function Decision({ mail }: { mail: ReviewedMail }) {
             {snippets.map((e, i) => <p key={i}>{label(e.field)} · <q>{e.value}</q></p>)}
           </div>
         </details>
+        {insight && <AiComparison insight={insight}/>}
       </div>
     </section>
   );
 }
 
-export function Detail({ mail, inbox, rows, index, select, back, save }: {
+export function Detail({ mail, insight, inbox, rows, index, select, back, save }: {
+  insight?: Insight;
   mail: ReviewedMail; inbox: Mail[]; rows: Mail[]; index: number; save: Save;
   select: (id: string) => void; back: () => void;
 }) {
@@ -119,7 +123,7 @@ export function Detail({ mail, inbox, rows, index, select, back, save }: {
               </button>)}
             {mail.newer && <p className="warning">Newer messages on this ticket need review before you use this decision.</p>}
           </section>}
-          <Decision mail={mail}/>
+          <Decision mail={mail} insight={insight}/>
           {draft && <section className="draft">
             <h3><FileText size={18}/>{edited ? "Edited reply" : "Suggested reply"}</h3>
             <div><p>{edited ?? draft}</p>

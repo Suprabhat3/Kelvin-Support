@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { demoSource } from "../fixtures/demo";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { beforeEach, afterEach, it, expect } from "vitest";
 import { ingestInbox } from "../src/core/ingest";
+import { initialSimulation, previewPolicy, reviewMetrics } from "../src/core/operations";
+import { baselineLimits } from "../src/core/shadow";
 import { reviewState } from "../src/core/review";
 import { connectDatabase, type Database } from "../src/server/db/connection";
 import { readInbox, type Mail } from "../src/server/db/inbox";
@@ -10,7 +12,7 @@ import { seedSnapshot } from "../src/server/db/seed";
 import { actions, auditLogs, drafts, reviews, tickets, workspaces } from "../src/server/db/schema";
 import { loadReviews, mutate, requestSchema, startSession, type Change } from "../src/server/db/reviews";
 
-const snapshot = ingestInbox(readFileSync("../data/client-inbox.json", "utf8"));
+const snapshot = ingestInbox(demoSource);
 let db: Database;
 let rows: Mail[];
 let visitor: Awaited<ReturnType<typeof startSession>>;
@@ -34,6 +36,73 @@ beforeEach(async () => {
   visitor = await startSession(db, undefined, null);
 });
 afterEach(() => db.$client.close());
+
+it("previews limits on all messages, preserving existing holds and protected routes", () => {
+  const baseline = previewPolicy(rows, baselineLimits);
+  expect(baseline).toMatchObject({ tickets: 6, eligible: 0, related: 2, stale: 6, escalations: [] });
+  expect(baseline.candidates).toHaveLength(7);
+  const stricter = previewPolicy(rows, { ...baselineLimits, freshnessMinutes: 60, contactThreshold: 2 });
+  expect(stricter.escalations.map(r => r.mail.id)).toEqual(["m22"]);
+  expect(stricter.candidates).toHaveLength(6);
+  expect(stricter.stale).toBe(6);
+  expect(stricter.eligible).toBe(0);
+  const disabled = previewPolicy(rows, { ...baselineLimits, scheduledVisits: false });
+  expect(disabled).toMatchObject({ candidates: [], eligible: 0, tickets: 0 });
+  expect(mail("m11")).toMatchObject({ priority: "P0", owner: "SAFETY", draft: null });
+  const verified = { ...mail("m05"), eligible: true, blockers: [] };
+  expect(previewPolicy([verified], { ...baselineLimits, freshnessMinutes: 76 }).eligible).toBe(1);
+  expect(previewPolicy([verified], { ...baselineLimits, freshnessMinutes: 75 }).eligible).toBe(0);
+  expect(previewPolicy([{ ...verified, newer: true }], baselineLimits).eligible).toBe(0);
+  expect(previewPolicy([{ ...verified, evidence: [] }], baselineLimits).eligible).toBe(0);
+});
+
+it("rejects attempts to relax pilot limits or add verification or delivery switches", () => {
+  const input = { action: "simulate", session: visitor.session, operationId: crypto.randomUUID(), revision: 0 };
+  expect(requestSchema.safeParse({ ...input, limits: baselineLimits }).success).toBe(true);
+  for (const invalid of [{ freshnessMinutes: 121 }, { freshnessMinutes: 0 }, { contactThreshold: 4 },
+    { contactThreshold: 1 }, { contactThreshold: 2.5 }, { scheduledVisits: "true" },
+    { senderVerified: true }, { send: true }]) {
+    expect(requestSchema.safeParse({ ...input, limits: { ...baselineLimits, ...invalid } }).success).toBe(false);
+  }
+});
+
+it("keeps versioned simulations private, retry-safe and separate from message history", async () => {
+  const other = await startSession(db, undefined, null);
+  await save("m17", approve);
+  const input = { action: "simulate", session: visitor.session, operationId: crypto.randomUUID(),
+    revision: 0, limits: { ...baselineLimits, freshnessMinutes: 60 } } as const;
+  await expect(mutate(db, other.secret, input)).rejects.toMatchObject({ status: 401 });
+  const saved = await mutate(db, visitor.secret, input);
+  expect(await mutate(db, visitor.secret, input)).toEqual(saved);
+  expect((await loadReviews(db, other.secret)).simulation).toEqual(initialSimulation);
+  expect(await loadReviews(db, visitor.secret)).toMatchObject({
+    simulation: { ...input.limits, version: 1 }, revision: 2, history: { m17: [{ kind: "approved" }] },
+  });
+  await expect(mutate(db, visitor.secret, { ...input, operationId: crypto.randomUUID() }))
+    .rejects.toMatchObject({ status: 409 });
+  await mutate(db, visitor.secret, { ...input, operationId: crypto.randomUUID(), revision: 1, limits: baselineLimits });
+  const result = await loadReviews(db, visitor.secret);
+  expect(result.simulation).toEqual({ ...baselineLimits, version: 2 });
+  expect(Object.keys(result.history)).toEqual(["m17"]);
+  expect(result.history.m17).toHaveLength(1);
+  expect(await db.select().from(auditLogs)).toHaveLength(3);
+  expect(await readInbox(db)).toEqual(rows);
+});
+
+it("counts only current draft decisions and retains all correction reasons", async () => {
+  await save("m17", approve);
+  await save("m17", { kind: "rerouted", reason: "team", owner: "DISPATCH" }, 1);
+  await save("m05", edit);
+  await save("m09", { kind: "rejected", reason: "fact" });
+  await save("m11", { kind: "flagged", reason: "context" });
+  const { history } = await loadReviews(db, visitor.secret);
+  const metrics = reviewMetrics(rows.map(m => {
+    const events = history[m.id] ?? [];
+    return { ...m, events, review: reviewState(m, events) };
+  }));
+  expect(metrics).toMatchObject({ reviewed: 2, drafts: 14, unchanged: 0, edited: 1, rejected: 1, rerouted: 1, flagged: 1 });
+  expect(metrics.corrections).toHaveLength(4);
+});
 
 it("isolates browser histories, checks token ownership and resets only the current visitor", async () => {
   const b = await startSession(db, undefined, 24);

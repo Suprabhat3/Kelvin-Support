@@ -4,11 +4,13 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { policyVersion } from "../../core/decide";
 import { analysisVersion } from "../../core/replay";
 import { templateVersion } from "../../core/draft";
+import { clientVersion, demoVersion, localClient } from "../sample";
 import type { Database } from "./connection";
 import { decisions, drafts, messages, tickets } from "./schema";
 
 // Public demo scope. Importing another inbox must never publish it automatically.
-export const sample = "4ce813356bda29bce8187cd764f2aa40e42209c1b5b63e44c99adcf371ee65d8";
+export const sample = localClient(process.env) ? clientVersion : demoVersion;
+export const reviewCookie = sample === clientVersion ? "kelvin-review" : "kelvin-demo-review";
 
 export async function readInbox(db: Pick<Database, "select">, messageId?: string) {
   // A save reads only its target, while still checking for later contacts

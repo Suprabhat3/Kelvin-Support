@@ -14,7 +14,7 @@ const message = {
   messageId: "m17",
   receivedAt: new Date("2026-12-11T13:10:00+05:30"),
   maskedSubject: "Visit",
-  maskedBody: "SR-40144",
+  maskedBody: "SR-81017",
   redactionTypes: [],
 };
 const decision = {
@@ -23,8 +23,8 @@ const decision = {
   policyVersion: "v1",
   analysisVersion: "offline-v1",
   analysisOutcome: "offline",
-  reference: "SR-40144",
-  matchedTicket: "SR-40144",
+  reference: "SR-81017",
+  matchedTicket: "SR-81017",
   priority: "P3",
   route: "READY",
   owner: "SUPPORT",
@@ -46,7 +46,7 @@ beforeEach(async () => {
   await verifyForeignKeys(db.$client);
   await db.insert(messages).values(message);
   await db.insert(tickets).values({
-    sourceVersion, reference: "SR-40144", product: "Split AC", status: "scheduled",
+    sourceVersion, reference: "SR-81017", product: "Washing machine", status: "scheduled",
     exportedAt: new Date("2026-12-11T07:00:00+05:30"),
     visitDate: "2026-12-12", slot: "14:00-17:00",
   });
@@ -65,15 +65,15 @@ it("reapplies migrations without losing data and deduplicates each evaluation", 
   expect((await db.$client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
 });
 
-it.each(["SR-4011", "SR-40160"])("keeps %s as an unmatched reference", async (reference) => {
+it.each(["SR-8101", "SR-81999"])("keeps %s as an unmatched reference", async (reference) => {
   const unmatched = {
     ...decision, reference, matchedTicket: null, scheduledCandidate: false,
-    route: reference === "SR-4011" ? "CLARIFY" : "LOOKUP",
-    responseMode: reference === "SR-4011" ? "CLARIFICATION" : "HUMAN_ONLY",
+    route: reference === "SR-8101" ? "CLARIFY" : "LOOKUP",
+    responseMode: reference === "SR-8101" ? "CLARIFICATION" : "HUMAN_ONLY",
   } satisfies typeof decisions.$inferInsert;
   await expect(db.insert(decisions).values({ ...unmatched, matchedTicket: reference }).run())
     .rejects.toMatchObject({ cause: { message: expect.stringMatching(/FOREIGN KEY/) } });
-  await expect(db.insert(decisions).values({ ...unmatched, matchedTicket: "SR-40144" }).run())
+  await expect(db.insert(decisions).values({ ...unmatched, matchedTicket: "SR-81017" }).run())
     .rejects.toMatchObject({ cause: { message: expect.stringMatching(/decision_match/) } });
   await db.insert(decisions).values(unmatched);
   expect(await db.select().from(decisions)).toMatchObject([{ reference, matchedTicket: null }]);

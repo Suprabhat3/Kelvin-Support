@@ -18,12 +18,15 @@ export function databaseConfig(env: Environment): DatabaseConfig {
     if (authToken) {
       throw new DatabaseConfigError("Set a Turso DATABASE_URL or remove DATABASE_AUTH_TOKEN.");
     }
-    return { kind: "sqlite", url: url ?? "file:./data/kelvin.db" };
+    return { kind: "sqlite", url: url ?? "file:./data/demo.db" };
   }
 
   // Accept only a host. In particular, reject inline credentials and TLS overrides.
   if (!/^libsql:\/\/[a-z0-9.-]+\/?$/i.test(url)) {
     throw new DatabaseConfigError("Use a file: path or a libsql:// hostname for DATABASE_URL.");
+  }
+  if (hosted && !/^libsql:\/\/(?:[a-z0-9-]+\.)+turso\.io\/?$/i.test(url)) {
+    throw new DatabaseConfigError("Use the libsql:// DATABASE_URL from your Turso dashboard.");
   }
   if (!authToken) {
     throw new DatabaseConfigError("Turso requires DATABASE_AUTH_TOKEN.");

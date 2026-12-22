@@ -1,3 +1,5 @@
+# Let the dependency-free demo bootstrap enforce the frozen lockfile itself.
+verifyDepsBeforeRun: false
 allowBuilds:
   esbuild: true
   sharp: false
